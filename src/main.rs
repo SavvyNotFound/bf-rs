@@ -1,5 +1,5 @@
 struct BrainfuckTape {
-    Data: [u8; 30000], // the wiki said 30000 length tape in original, so let's be compliant :D
+    Data: [u8; BrainfuckTape::MAX_SIZE], // the wiki said 30000 length tape in original, so let's be compliant :D
     CurrPos: usize
 }
 
@@ -10,7 +10,7 @@ impl BrainfuckTape {
     // so this like our constructor over here ig
     fn new() -> Self {
         Self {
-            Data: [0; 30000],
+            Data: [0; BrainfuckTape::MAX_SIZE],
             CurrPos: 0
         }
     }
@@ -26,21 +26,29 @@ impl BrainfuckTape {
     }
 
     fn goRight(&mut self) -> bool {
-        if self.CurrPos > (BrainfuckTape::MAX_SIZE - 1) {
+        if self.CurrPos >= (BrainfuckTape::MAX_SIZE - 1) {
             return false;
         }
         self.CurrPos += 1;
         true // not sure why but i guess u do true at end ?
     }
 
-    fn increment(&mut self) -> bool {
-        self.Data[self.CurrPos] += 1;
-        true
+    fn increment(&mut self) {
+        if self.Data[self.CurrPos] >= 255 {
+            self.Data[self.CurrPos] = 0;
+        }
+        else {
+            self.Data[self.CurrPos] += 1;
+        }
     }
 
-    fn decrement(&mut self) -> bool {
-        self.Data[self.CurrPos] -= 1;
-        true
+    fn decrement(&mut self) {
+        if self.Data[self.CurrPos] <= 0 {
+            self.Data[self.CurrPos] = 255;
+        }
+        else {
+            self.Data[self.CurrPos] -= 1;
+        }
     }
 
     fn isZero(&self) -> bool {
@@ -72,20 +80,37 @@ impl BrainfuckTape {
     fn DebugPrint(&mut self) {
         #[cfg(debug_assertions)]
         {
+            println!();
             println!("PointerPos: {ptr}", ptr = self.CurrPos);
             println!("Value at ptr: {value}", value = self.Data[self.CurrPos]);
+            println!();
         }
     }
 }
 
 fn main() {
-    // this is incorrect, cuz we want mutable
+    // i refuse global namespaces?
+    let mut args = std::env::args();
+    let fileName = args.nth(1);
+
+    let mut input = String::new();
+    if fileName.is_none() {
+        std::io::stdin().read_line(&mut input).expect("Failed to read input");
+    }
+    else {
+        if std::path::Path::new(&fileName.as_ref().expect("Erm what, this shouldn't run!")).exists() {
+            input = std::fs::read_to_string(fileName.as_ref().expect("This shouldn't run as well")).expect("Failed to read file");
+        }
+        else {
+            println!("Invalid filepath!!!");
+            return;
+        }
+    }
+
+    // the line below is incorrect, cuz we want mutable, aka we can edit it
     // let tapersssssssss = BrainfuckTape::new();
     // brace urself, so not optimized....
     let mut tapersssssssss = BrainfuckTape::new();
-
-    let mut input = String::new();
-    std::io::stdin().read_line(&mut input).expect("Failed to read input");
 
     // erm take input as bytes cause the thing we care are bytes, and i think the string are u8 coded?
     let source = input.as_bytes();
@@ -119,18 +144,25 @@ fn main() {
 
     loop {
 
-        if tapersssssssss.CurrPos > BrainfuckTape::MAX_SIZE || pc >= maxSource {
+        if tapersssssssss.CurrPos >= BrainfuckTape::MAX_SIZE || pc >= maxSource {
             break;
         }
+
         match source[pc] {
             b'>' => {
                 // Move right: Increment the data pointer
-                tapersssssssss.goRight();
+                if !tapersssssssss.goRight() {
+                    println!("End of tape...");
+                    return;
+                }
                 tapersssssssss.DebugPrint();
             },
             b'<' => {
                 // Move left : Decrement the data pointer
-                tapersssssssss.goLeft();
+                if !tapersssssssss.goLeft() {
+                    println!("Your already at the start of tape silly");
+                    return;
+                }
                 tapersssssssss.DebugPrint();
             },
             b'+' => {
